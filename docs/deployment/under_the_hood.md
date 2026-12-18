@@ -62,8 +62,63 @@ Be aware that setting up remote storage will not entirely offload file handling 
 In particular, original image files need to be read back whenever a new resized rendition is created, and documents may be configured to be served through a Django view in order to enforce permission checks (see [WAGTAILDOCS_SERVE_METHOD](wagtaildocs_serve_method)).
 
 ```{note}
-The django-storages Amazon S3 backends (`storages.backends.s3boto.S3BotoStorage` and `storages.backends.s3boto3.S3Boto3Storage`) **do not correctly handle duplicate filenames** in their default configuration. When using these backends, `AWS_S3_FILE_OVERWRITE` must be set to `False`.
+The django-storages Amazon S3 backends (`storages.backends.s3boto.S3BotoStorage` and `storages.backends.s3boto3.S3Boto3Storage`) **do not correctly handle duplicate filenames** in their default configuration. When using these backends, `AWS_S3_FILE_OVERWRITE` must be set to `False` (or `"file_overwrite": False` in the backend's `OPTIONS` within `STORAGES`).
 ```
+
+(cloud_storage_with_storages_setting)=
+
+#### Configuring storage with the `STORAGES` setting
+
+Wagtail does not have separate storage settings for original images or documents. Both are stored using Django's default storage, `STORAGES["default"]`. Image renditions are also stored there, unless [`WAGTAILIMAGES_RENDITION_STORAGE`](wagtailimages_rendition_storage) is set.
+
+For example, to store all uploaded files in Amazon S3 using django-storages:
+
+```python
+STORAGES = {
+    "default": {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "bucket_name": "my-media-bucket",
+            "file_overwrite": False,
+        },
+    },
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.ManifestStaticFilesStorage",
+    },
+}
+```
+
+Refer to the [django-storages documentation](https://django-storages.readthedocs.io/) for the options supported by each backend.
+
+To store renditions in a different location from the original files, for example a separate bucket or a path served through a CDN, add another alias to `STORAGES` and set `WAGTAILIMAGES_RENDITION_STORAGE` to that alias:
+
+```python
+STORAGES = {
+    "default": {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "bucket_name": "my-media-bucket",
+            "file_overwrite": False,
+        },
+    },
+    "renditions": {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "bucket_name": "my-renditions-bucket",
+            "file_overwrite": False,
+        },
+    },
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.ManifestStaticFilesStorage",
+    },
+}
+
+WAGTAILIMAGES_RENDITION_STORAGE = "renditions"
+```
+
+When `WAGTAILIMAGES_RENDITION_STORAGE` is a string, Wagtail first looks it up as an alias in `STORAGES`. If there is no such alias, the string is treated as a dotted path to a storage class, which is imported and instantiated without arguments. Using an alias is recommended, as it lets you pass `OPTIONS` to the backend.
+
+The rendition storage is resolved when the models are loaded, so changes to this setting take effect after a restart. Existing rendition files are not moved to the new storage; you can use the [](wagtail_update_image_renditions) management command to regenerate them.
 
 ### Cache
 

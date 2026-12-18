@@ -444,6 +444,8 @@ This setting allows image renditions to be stored using an alternative storage c
 
 Custom storage classes should subclass `django.core.files.storage.Storage`. See the {doc}`Django file storage API <django:ref/files/storage>` for more information.
 
+For an example using django-storages, see [](cloud_storage_with_storages_setting).
+
 ### `WAGTAILIMAGES_EXTENSIONS`
 
 ```python
